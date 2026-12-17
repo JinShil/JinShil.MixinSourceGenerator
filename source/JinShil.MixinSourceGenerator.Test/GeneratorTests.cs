@@ -52,6 +52,57 @@ public class GeneratorTests
     }
 
     [Fact]
+    public void MixinAttributesDoNotConflictWithAReferencedProject()
+    {
+        // Issue #1: both projects run the generator, and ProjectB references ProjectA.
+        var projectA = GenerateProject("ProjectA", [], """
+            using JinShil.MixinSourceGenerator;
+
+            class SourceA { public int Value => 42; }
+
+            [Mixin(typeof(SourceA))]
+            public partial class TargetA { }
+            """);
+        AssertCompiles(projectA);
+
+        var projectB = GenerateProject("ProjectB", [projectA.ToMetadataReference()], """
+            using JinShil.MixinSourceGenerator;
+
+            class SourceB
+            {
+                [MixinIgnore]
+                public int Value => 0;
+
+                public int Read() => Value;
+            }
+
+            [Mixin(typeof(SourceB))]
+            partial class TargetB
+            {
+                public int Value => new TargetA().Value;
+            }
+            """);
+
+        AssertCompiles(projectB);
+        Assert.Single(projectB.GetTypeByMetadataName("TargetB")!.GetMembers("Read"));
+
+        // ProjectB prefers its local attributes (CS0436). Probe both names without running
+        // the generator in a consumer, where two public definitions cause CS0433.
+        var consumer = CSharpCompilation.Create("Consumer",
+            [CSharpSyntaxTree.ParseText("""
+                using Compose = JinShil.MixinSourceGenerator.MixinAttribute;
+                using Ignore = JinShil.MixinSourceGenerator.MixinIgnoreAttribute;
+                """, path: "Consumer.cs")],
+            [.. projectB.References, projectB.ToMetadataReference()],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        // The markers may be inaccessible to the consumer. Only conflicting definitions matter here.
+        var conflicts = projectB.GetDiagnostics().Concat(consumer.GetDiagnostics())
+            .Where(diagnostic => diagnostic.Id is "CS0436" or "CS0433");
+        Assert.Empty(conflicts);
+    }
+
+    [Fact]
     public void LeavesUnrelatedAttributesAlone()
     {
         // Give unrelated attributes the same simple names to verify that symbol identity controls generation.
@@ -790,9 +841,12 @@ public class GeneratorTests
     }
 
     static Compilation Generate(params string[] sources)
+        => GenerateProject("Mixins", [], sources);
+
+    static Compilation GenerateProject(string assemblyName, MetadataReference[] references, params string[] sources)
     {
         // Success cases require a clean generator run before inspecting the generated compilation.
-        var (compilation, diagnostics) = RunGenerator(sources);
+        var (compilation, diagnostics) = RunGenerator(assemblyName, references, CSharpParseOptions.Default, sources);
         Assert.Empty(diagnostics);
         return compilation;
     }
@@ -801,11 +855,15 @@ public class GeneratorTests
         => RunGenerator(CSharpParseOptions.Default, sources);
 
     static (Compilation, ImmutableArray<Diagnostic>) RunGenerator(CSharpParseOptions parseOptions, params string[] sources)
+        => RunGenerator("Mixins", [], parseOptions, sources);
+
+    static (Compilation, ImmutableArray<Diagnostic>) RunGenerator(string assemblyName, MetadataReference[] references,
+        CSharpParseOptions parseOptions, string[] sources)
     {
         // Give each snippet its own syntax tree so file-scoped imports and partial declarations behave as they do in a project.
-        var compilation = CSharpCompilation.Create("Mixins",
+        var compilation = CSharpCompilation.Create(assemblyName,
             sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, parseOptions, $"Source{index}.cs")),
-            new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), .. references],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true,
                 nullableContextOptions: parseOptions.LanguageVersion >= LanguageVersion.CSharp8 ? NullableContextOptions.Enable : NullableContextOptions.Disable));
 
