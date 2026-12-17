@@ -7,7 +7,7 @@
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
         <IsRoslynComponent>true</IsRoslynComponent>
         <DevelopmentDependency>true</DevelopmentDependency>
-        <Version>1.0.2</Version>
+        <Version>1.0.3</Version>
         <Authors>JinShil</Authors>
         <Copyright>Copyright © Michael V. Franklin 2025</Copyright>
         <Description>A C# source generator for composing classes or structs from other classes or structs using mixins.</Description>
@@ -24,6 +24,9 @@
         <RepositoryType>git</RepositoryType>
         <PackageProjectUrl>https://github.com/JinShil/JinShil.MixinSourceGenerator</PackageProjectUrl>
         <PackageReleaseNotes>
+v1.0.3
+- Make MixinAttribute and MixinIgnoreAttribute internal to prevent type conflicts across projects (#1).
+
 v1.0.2
 - Resolve qualified and aliased mixin references and copy all parts of partial implementations.
 - Diagnose cycles and invalid mixin inputs, and copy shared dependencies once.

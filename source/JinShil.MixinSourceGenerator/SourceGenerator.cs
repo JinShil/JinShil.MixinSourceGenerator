@@ -69,7 +69,7 @@ namespace JinShil.MixinSourceGenerator
     /// Specifies the type whose members are to be mixed in to a partial class or struct.
     /// </summary>
     [global::System.AttributeUsage(global::System.AttributeTargets.Class | global::System.AttributeTargets.Struct, AllowMultiple = true)]
-    public class {MixinAttributeName} : global::System.Attribute
+    internal class {MixinAttributeName} : global::System.Attribute
     {{
         /// <summary>
         /// The type whose members are to be mixed in.
@@ -100,7 +100,7 @@ namespace JinShil.MixinSourceGenerator
     /// Used to identify a member that should be ignored when mixing in members from other types.
     /// </summary>
     [global::System.AttributeUsage(global::System.AttributeTargets.Method | global::System.AttributeTargets.Property | global::System.AttributeTargets.Field | global::System.AttributeTargets.Event, AllowMultiple = false)]
-    public class {MixinIgnoreAttributeName} : global::System.Attribute
+    internal class {MixinIgnoreAttributeName} : global::System.Attribute
     {{
         /// <summary>
         /// Initializes a new instance of the <see cref=""{MixinIgnoreAttributeName}""/> class.
@@ -382,6 +382,7 @@ namespace JinShil.MixinSourceGenerator
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             // Post-initialization output makes the attributes available when Roslyn binds the input source.
+            // Keep both attributes internal so projects that reference each other can use their own copies.
             GenerateMixinAttribute(context);
             GenerateMixinIgnoreAttribute(context);
 
